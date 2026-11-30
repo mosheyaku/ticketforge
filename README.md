@@ -11,6 +11,7 @@ A Python command-line application for managing tickets through the TicketForge R
 - **Authentication:** HTTP Basic Authentication.
 - **Error Handling:** Handle HTTP errors and connection failures.
 - **Terminal UI:** Colorful and readable terminal output using Rich.
+- Support for ticket dependencies, allowing users to link tickets to one or more existing tickets.
 
 ## Technologies
 
