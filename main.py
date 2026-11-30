@@ -1,6 +1,18 @@
-
 from config import setup, load_config
 from api import TicketForgeAPI
+from rich.console import Console
+from rich.table import Table
+from rich.panel import Panel
+
+console = Console()
+
+
+def show_success(message):
+    console.print(f"[bold green]✓ {message}[/bold green]")
+
+
+def show_error(message):
+    console.print(f"[bold red]✗ {message}[/bold red]")
 
 
 def get_api():
@@ -23,36 +35,49 @@ def create_ticket(api):
     result = api.create_ticket(title, description)
     ticket = result["workitem"]
 
-    print("\nTicket created successfully!")
+    show_success("Ticket created successfully!")
     print(f"Reference: {ticket['ref']}")
     print(f"Title: {ticket['title']}")
     print(f"Status: {ticket['stage']}")
 
 
 def list_tickets(api):
-    print("\n=== My Tickets ===")
+    console.print("\n[bold cyan]My Tickets[/bold cyan]")
 
     result = api.list_tickets(limit=50)
     tickets = result.get("workitems", [])
 
     if not tickets:
-        print("No tickets found.")
+        console.print("[yellow]No tickets found.[/yellow]")
         return []
 
+    table = Table(title="Your Tickets", show_lines=True)
+    table.add_column("#", style="dim", justify="right")
+    table.add_column("Reference", style="cyan")
+    table.add_column("Title", style="bold")
+    table.add_column("Description", max_width=45)
+    table.add_column("Status", style="green")
+
     for index, ticket in enumerate(tickets, start=1):
-        print(f"\n{index}. {ticket['ref']} - {ticket['title']}")
-        print(f"   Description: {ticket.get('description', '')}")
-        print(f"   Status: {ticket.get('stage', 'unknown')}")
+        table.add_row(
+            str(index),
+            ticket.get("ref", ""),
+            ticket.get("title", ""),
+            ticket.get("description", ""),
+            ticket.get("stage", "unknown"),
+        )
+
+    console.print(table)
 
     pagination = result.get("pagination", {})
     if pagination.get("hasMore"):
-        print("\nMore tickets are available. Increase the limit to retrieve more.")
+        console.print("[yellow]More tickets are available.[/yellow]")
 
     return tickets
 
 
 def update_ticket(api):
-    print("\n=== Update Ticket ===")
+    console.print("\n[bold cyan]Update Ticket[/bold cyan]")
 
     tickets = list_tickets(api)
 
@@ -62,45 +87,68 @@ def update_ticket(api):
     choice = input("\nSelect ticket number to update: ").strip()
 
     if not choice.isdigit():
-        print("Invalid selection.")
+        show_error("Invalid selection.")
         return
 
     index = int(choice) - 1
 
     if index < 0 or index >= len(tickets):
-        print("Ticket number does not exist.")
+        show_error("Ticket number does not exist.")
         return
 
     ticket = tickets[index]
 
-    print(f"\nUpdating {ticket['ref']}")
-    print("Press Enter to keep the current value.")
+    console.print(f"\nUpdating [cyan]{ticket['ref']}[/cyan]")
+    console.print("Press Enter to keep the current value.")
 
     title = input(f"Title [{ticket['title']}]: ").strip()
-    description = input(
-        f"Description [{ticket.get('description', '')}]: "
-    ).strip()
-    stage = input(
-        f"Stage [{ticket.get('stage', 'open')}]: "
-    ).strip()
+    description = input(f"Description [{ticket.get('description', '')}]: ").strip()
+
+    stage_options = {
+        "Open": "open",
+        "In Progress": "in_progress",
+        "Review": "review",
+        "Closed": "closed",
+    }
+
+    reverse_stage_options = {value: name for name, value in stage_options.items()}
+
+    current_stage = ticket.get("stage", "open")
+
+    console.print("\nAvailable stages:")
+
+    for index, stage_name in enumerate(stage_options, start=1):
+        console.print(f"{index}. {stage_name}")
+
+    current_stage_name = reverse_stage_options.get(current_stage, current_stage)
+
+    while True:
+        stage_choice = input(f"Stage [{current_stage_name}]: ").strip()
+
+        if not stage_choice:
+            stage = current_stage
+            break
+
+        if stage_choice.isdigit() and 1 <= int(stage_choice) <= len(stage_options):
+            stage_name = list(stage_options.keys())[int(stage_choice) - 1]
+            stage = stage_options[stage_name]
+            break
+
+        show_error("Invalid selection. Please choose 1-4.")
 
     title = title or ticket["title"]
     description = description or ticket.get("description", "")
-    stage = stage or ticket.get("stage", "open")
 
     result = api.update_ticket(
-        ref=ticket["ref"],
-        title=title,
-        description=description,
-        stage=stage
+        ref=ticket["ref"], title=title, description=description, stage=stage
     )
 
     updated = result["workitem"]
 
-    print("\nTicket updated successfully!")
-    print(f"Reference: {updated['ref']}")
-    print(f"Title: {updated['title']}")
-    print(f"Status: {updated['stage']}")
+    show_success("Ticket updated successfully!")
+    console.print(f"Reference: {updated['ref']}")
+    console.print(f"Title: {updated['title']}")
+    console.print(f"Status: {updated['stage']}")
 
 
 def main():
@@ -141,7 +189,7 @@ def main():
                 print("Invalid option. Please choose 1-5.")
 
         except (RuntimeError, FileNotFoundError, KeyError, ValueError) as error:
-            print(f"\nError: {error}")
+            show_error(str(error))
 
 
 if __name__ == "__main__":
