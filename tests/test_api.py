@@ -24,7 +24,9 @@ def test_create_ticket():
 
     api.session.request = Mock(return_value=response)
 
-    result = api.create_ticket(title="Test Ticket", description="Testing API")
+    result = api.create_ticket(
+        title="Test Ticket", description="Testing API", depends_on=["TF-100"]
+    )
 
     assert result["workitem"]["ref"] == "TF-123"
 
@@ -32,7 +34,11 @@ def test_create_ticket():
         "POST",
         "https://example.com/api/tforge/workitem/publish",
         timeout=15,
-        json={"title": "Test Ticket", "description": "Testing API", "dependsOn": None},
+        json={
+            "title": "Test Ticket",
+            "description": "Testing API",
+            "dependsOn": ["TF-100"],
+        },
     )
 
 

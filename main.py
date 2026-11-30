@@ -29,16 +29,32 @@ def create_ticket(api):
     description = input("Description: ").strip()
 
     if not title:
-        print("Title cannot be empty.")
+        show_error("Title cannot be empty.")
         return
 
-    result = api.create_ticket(title, description)
+    dependencies = input(
+        "Depends on which tickets? Enter references separated by commas (or press Enter to skip): "
+    ).strip()
+
+    depends_on = (
+        [ref.strip() for ref in dependencies.split(",") if ref.strip()]
+        if dependencies
+        else None
+    )
+
+    result = api.create_ticket(
+        title=title, description=description, depends_on=depends_on
+    )
+
     ticket = result["workitem"]
 
     show_success("Ticket created successfully!")
     print(f"Reference: {ticket['ref']}")
     print(f"Title: {ticket['title']}")
     print(f"Status: {ticket['stage']}")
+
+    if depends_on:
+        print(f"Depends on: {', '.join(depends_on)}")
 
 
 def list_tickets(api):
