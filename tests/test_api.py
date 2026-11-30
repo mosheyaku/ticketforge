@@ -1,6 +1,8 @@
 from unittest.mock import Mock
 
 from api import TicketForgeAPI
+import pytest
+import requests
 
 
 def create_api():
@@ -89,3 +91,28 @@ def test_update_ticket():
             "customFields": {},
         },
     )
+
+
+def test_api_http_error():
+    api = create_api()
+
+    response = Mock()
+    response.status_code = 400
+    response.text = "Bad Request"
+    response.raise_for_status.side_effect = requests.exceptions.HTTPError()
+
+    api.session.request = Mock(return_value=response)
+
+    with pytest.raises(RuntimeError, match="API Error"):
+        api.list_tickets()
+
+
+def test_api_connection_error():
+    api = create_api()
+
+    api.session.request = Mock(
+        side_effect=requests.exceptions.ConnectionError("Network unavailable")
+    )
+
+    with pytest.raises(RuntimeError, match="Connection error"):
+        api.list_tickets()
